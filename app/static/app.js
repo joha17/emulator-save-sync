@@ -27,6 +27,18 @@ const clientPlatform = document.getElementById('client-platform');
 const scriptGenBtn = document.getElementById('script-gen-btn');
 const scriptGenStatus = document.getElementById('script-gen-status');
 
+let latestConfigs = {};
+
+if (clientDeviceName) {
+  clientDeviceName.addEventListener('input', () => {
+    const dev = clientDeviceName.value.trim();
+    if (dev && latestConfigs[dev]) {
+      if (clientLocalPath) clientLocalPath.value = latestConfigs[dev].local_path || '';
+      if (clientPlatform) clientPlatform.value = latestConfigs[dev].platform || 'linux';
+    }
+  });
+}
+
 let activeGame = null;
 let searchTimeout = null;
 let activeGameImage = '';
@@ -247,9 +259,23 @@ async function refreshFiles() {
   if (!activeGame) return;
   const response = await fetch(`/api/games/${encodeURIComponent(activeGame)}/files`);
   const data = await response.json();
-  if (data.client_config) {
+  
+  latestConfigs = data.client_configs || {};
+  const savedDevice = localStorage.getItem('last_device_name') || '';
+  if (clientDeviceName && !clientDeviceName.value) {
+    clientDeviceName.value = savedDevice;
+  }
+  const currentDevice = (clientDeviceName ? clientDeviceName.value.trim() : '') || savedDevice;
+  
+  if (latestConfigs && currentDevice && latestConfigs[currentDevice]) {
+    const devConfig = latestConfigs[currentDevice];
+    if (clientLocalPath) clientLocalPath.value = devConfig.local_path || '';
+    if (clientPlatform) clientPlatform.value = devConfig.platform || 'linux';
+  } else if (data.client_config) {
     if (clientLocalPath) clientLocalPath.value = data.client_config.local_path || '';
-    if (clientDeviceName) clientDeviceName.value = data.client_config.device_name || '';
+    if (clientDeviceName && !clientDeviceName.value) {
+      clientDeviceName.value = data.client_config.device_name || '';
+    }
     if (clientPlatform) clientPlatform.value = data.client_config.platform || 'linux';
   }
   fileList.innerHTML = '';
@@ -493,6 +519,8 @@ if (scriptGeneratorForm) {
       if (!configResponse.ok || configResult.status !== 'ok') {
         throw new Error(configResult.detail || 'Failed to save client configuration.');
       }
+
+      localStorage.setItem('last_device_name', deviceNameVal);
 
       const downloadUrl = `/api/games/${encodeURIComponent(activeGame)}/generate-script?local_path=${encodeURIComponent(localPathVal)}&device_name=${encodeURIComponent(deviceNameVal)}&platform=${encodeURIComponent(platformVal)}`;
       

@@ -225,7 +225,8 @@ async def list_game_files(game_slug: str):
     return JSONResponse(content={
         "game": game_slug,
         "files": _list_game_files(game_slug),
-        "client_config": metadata.get("client_config", {})
+        "client_config": metadata.get("client_config", {}),
+        "client_configs": metadata.get("client_configs", {})
     })
 
 
@@ -391,16 +392,24 @@ async def save_client_config(game_slug: str, payload: dict):
         raise HTTPException(status_code=404, detail="Game not found")
     
     metadata = _load_game_metadata(game_slug)
-    client_config = metadata.get("client_config", {})
-    client_config.update({
+    device_name = payload.get("device_name", "") or "default"
+    
+    client_configs = metadata.get("client_configs", {})
+    client_configs[device_name] = {
         "local_path": payload.get("local_path", ""),
         "platform": payload.get("platform", "linux"),
-        "device_name": payload.get("device_name", "")
-    })
-    metadata["client_config"] = client_config
+        "device_name": device_name
+    }
+    metadata["client_configs"] = client_configs
+    
+    metadata["client_config"] = {
+        "local_path": payload.get("local_path", ""),
+        "platform": payload.get("platform", "linux"),
+        "device_name": device_name
+    }
     _save_game_metadata(game_slug, metadata)
     
-    return JSONResponse(content={"status": "ok", "client_config": client_config})
+    return JSONResponse(content={"status": "ok", "client_config": metadata["client_config"]})
 
 
 @app.get("/api/games/{game_slug}/generate-script")
@@ -415,6 +424,7 @@ async def generate_script(game_slug: str, request: Request, local_path: str, pla
         
     base_url = str(request.base_url).rstrip("/")
     dev_name = device_name or ("Linux Client" if platform == "linux" else "Windows Client")
+    encoded_slug = quote(game_slug)
     
     if platform == "windows":
         files_str = ", ".join(f'"{name}"' for name in filenames)
@@ -433,7 +443,7 @@ foreach ($File in $Files) {{
         if (-not (Test-Path $LocalPath)) {{
             New-Item -ItemType Directory -Force -Path $LocalPath | Out-Null
         }}
-        $Url = "$ServerUrl/api/games/$GameSlug/download?filename=$File"
+        $Url = "$ServerUrl/api/games/{encoded_slug}/download?filename=$File"
         Invoke-WebRequest -Uri $Url -OutFile "$LocalPath\\$File" -ErrorAction Stop
     }} catch {{
         Write-Warning "No se pudo descargar $File o no existe en el servidor."
@@ -453,7 +463,7 @@ foreach ($File in $Files) {{
         $FileFound = $true
         Write-Host "Subiendo $File..."
         try {{
-            Invoke-RestMethod -Uri "$ServerUrl/api/games/$GameSlug/upload" -Method Post -Form @{{
+            Invoke-RestMethod -Uri "$ServerUrl/api/games/{encoded_slug}/upload" -Method Post -Form @{{
                 file = Get-Item -Path $FullPath
                 device_name = $DeviceName
             }}
@@ -493,7 +503,7 @@ mkdir -p "$LOCAL_PATH"
 # 2. Descargar cada archivo desde el servidor
 for FILE in "${{FILES[@]}}"; do
   echo "Descargando $FILE de $SERVER_URL..."
-  curl -s -L -f -o "$LOCAL_PATH/$FILE" "$SERVER_URL/api/games/$GAME_SLUG/download?filename=$FILE"
+  curl -s -L -f -o "$LOCAL_PATH/$FILE" "$SERVER_URL/api/games/{encoded_slug}/download?filename=$FILE"
 done
 
 # 3. Instrucción para iniciar el juego (opcional)
@@ -514,7 +524,7 @@ done
 
 if [ ${{#CURL_ARGS[@]}} -gt 0 ]; then
   echo "Subiendo partidas guardadas al servidor..."
-  curl -s "${{CURL_ARGS[@]}}" -F "device_name=$DEVICE_NAME" "$SERVER_URL/api/games/$GAME_SLUG/upload"
+  curl -s "${{CURL_ARGS[@]}}" -F "device_name=$DEVICE_NAME" "$SERVER_URL/api/games/{encoded_slug}/upload"
   echo "Sincronización de subida completada con éxito."
 else
   echo "No se encontraron archivos locales para subir."
