@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emulator Save Sync</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Local game save sync</p>
+          <h1>Emulator Save Sync</h1>
+          <p class="hero-copy">A local server for sharing save files across devices: GBA, NDS, Switch, PS2, and more. Configure host, port, and storage folder, then sync saves between your Steam Deck and PC.</p>
+        </div>
+      </header>
+
+      <section class="panel panel--config">
+        <div class="panel-heading">
+          <h2>Server configuration</h2>
+          <span class="tag">Local network pilot</span>
+        </div>
+        <form id="config-form" class="form-grid">
+          <label>
+            Host
+            <input id="server-host" name="server_host" value="{{ config.server_host }}" required />
+          </label>
+          <label>
+            Port
+            <input id="server-port" name="server_port" value="{{ config.server_port }}" required />
+          </label>
+          <label class="full-width">
+            Save folder
+            <input id="save-root" name="save_root" value="{{ config.save_root }}" required />
+          </label>
+          <label class="full-width">
+            SteamGridDB API Key (optional)
+            <input id="steamgriddb-api-key" type="password" name="steamgriddb_api_key" value="{{ config.steamgriddb_api_key }}" placeholder="Enter key for game cover art" />
+          </label>
+          <button type="submit" class="primary full-width">Save config</button>
+        </form>
+        <p id="config-status" class="subtext">Current storage folder: {{ config.save_root }}</p>
+      </section>
+
+      <section class="panel panel--games">
+        <div class="panel-heading">
+          <h2>Games library</h2>
+          <span class="tag">Open a game to sync saves</span>
+        </div>
+        <form id="game-form" class="form-inline">
+          <label>
+            Game name
+            <input id="game-slug" name="game_slug" placeholder="e.g. pokemon ruby" autocomplete="off" required />
+          </label>
+          <button type="submit" class="secondary">Add to library</button>
+        </form>
+        <div id="game-search-results" class="search-results" hidden></div>
+        <div id="game-list" class="game-list">
+          {% for game in games %}
+          <div class="game-item">
+            <button class="game-chip" data-game="{{ game }}">{{ game }}</button>
+            <button type="button" class="game-delete-button" data-game="{{ game }}">Delete</button>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="panel panel--upload" id="game-panel">
+        <div class="panel-heading">
+          <h2>Upload & sync saves</h2>
+          <span class="tag">Sync from other devices or download files</span>
+        </div>
+        <ol class="steps">
+          <li>Select or open a game.</li>
+          <li>Choose one or more save files.</li>
+          <li>Upload and sync to your local server.</li>
+        </ol>
+        <div id="game-preview" class="game-preview" hidden>
+          <img id="game-preview-image" class="game-preview-image" alt="Game image" hidden />
+          <div class="game-preview-meta">
+            <div class="selected-game">Current game: <strong><span id="current-game">none</span></strong></div>
+            <div id="game-preview-name" class="game-preview-name"></div>
+          </div>
+        </div>
+        <form id="upload-form" enctype="multipart/form-data" class="form-grid">
+          <label class="full-width file-label">
+            <span>Save file(s)</span>
+            <input id="save-file-input" type="file" name="file" multiple />
+          </label>
+          <label class="full-width">
+            Platform (optional)
+            <input type="text" name="platform" placeholder="e.g. gba, nds, switch, ps2" />
+          </label>
+          <button type="submit" class="primary" disabled>Upload save(s)</button>
+        </form>
+        <div id="selected-files" class="hint-text">No files selected.</div>
+        <ul id="file-list" class="file-list"></ul>
+
+        <hr class="panel-divider" />
+        
+        <div class="sub-section">
+          <h3>Remote Synchronization</h3>
+          <p class="subtext">Fetch save files from another Emulator Save Sync server.</p>
+          <form id="remote-sync-form" class="form-inline">
+            <label>
+              Remote server URL
+              <input id="remote-server-url" name="server_url" placeholder="e.g. http://192.168.1.50:8000" required />
+            </label>
+            <button type="submit" class="secondary" id="remote-sync-btn" disabled>Sync from Remote</button>
+          </form>
+          <div id="remote-sync-status" class="hint-text"></div>
+        </div>
+
+        <hr class="panel-divider" />
+        
+        <div class="sub-section">
+          <h3>Client Script Generator</h3>
+          <p class="subtext">Generate an executable script to automate download/upload syncs on your local device.</p>
+          <form id="script-generator-form" class="form-grid">
+            <label class="full-width">
+              Local save folder path
+              <input id="client-local-path" name="local_path" placeholder="e.g. C:\saves  or  /home/deck/saves" required />
+            </label>
+            <label class="full-width">
+              Device Name (e.g. Steam Deck, Gaming PC)
+              <input id="client-device-name" name="device_name" placeholder="e.g. Steam Deck" required />
+            </label>
+            <label class="full-width">
+              Operating System / Platform
+              <select id="client-platform" name="platform" required>
+                <option value="linux">Linux / Steam Deck (.sh script)</option>
+                <option value="windows">Windows (.ps1 PowerShell script)</option>
+              </select>
+            </label>
+            <button type="submit" class="secondary full-width" id="script-gen-btn" disabled>Download Sync Script</button>
+          </form>
+          <div id="script-gen-status" class="hint-text"></div>
+        </div>
+
+        <hr class="panel-divider" />
+
+        <div class="sub-section">
+          <h3>Available Backups</h3>
+          <p class="subtext">Automatically created when files are overwritten.</p>
+          <ul id="backup-list" class="file-list"></ul>
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js?v=3"></script>
+  </body>
+</html>

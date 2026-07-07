@@ -1,0 +1,16 @@
+services:
+  save-sync:
+    build: .
+    container_name: emulator-save-sync
+    # Auto-restart on server reboot or crash
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # SAVE_ROOT determines where the saves and config.json are stored
+      SAVE_ROOT: /data
+      # SteamGridDB API key (optional, can also be configured via Web UI settings)
+      STEAMGRIDDB_API_KEY: "cce53d513b3d093dec44167429817443"
+    volumes:
+      # Persists all your games, saves, and configuration on the host machine
+      - ./data:/data
